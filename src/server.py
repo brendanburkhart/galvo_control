@@ -11,6 +11,7 @@ class GalvoControl(galvo_pb2_grpc.GalvoServicer):
     def __init__(self):
         # Initialize the DAQmx task for controlling the galvo mirrors
         self.mirror_rx = nidaqmx.Task()
+        self.setpoint = [ 0.0, 0.0 ]
         try:
             self.mirror_rx.ao_channels.add_ao_voltage_chan("Dev5/ao0", min_val=-10.0, max_val=10.0)  # X-axis
             self.mirror_rx.ao_channels.add_ao_voltage_chan("Dev5/ao1", min_val=-10.0, max_val=10.0)  # Y-axis
@@ -23,10 +24,14 @@ class GalvoControl(galvo_pb2_grpc.GalvoServicer):
     def Move(self, request: galvo_pb2.GalvoSetpoint, context) -> google.protobuf.empty_pb2.Empty:
         try:
             self.mirror_rx.write([request.x, request.y])
+            self.setpoint = [request.x, request.y]
         except nidaqmx.DaqError as e:
             logging.error("DAQ write failed: %s", e)
             context.abort(grpc.StatusCode.OUT_OF_RANGE, str(e))
         return google.protobuf.empty_pb2.Empty()
+
+    def Read(self, request: google.protobuf.empty_pb2.Empty, context) -> galvo_pb2.GalvoSetpoint:
+        return galvo_pb2.GalvoSetpoint(x=self.setpoint[0], y=self.setpoint[1])
 
     def close(self):
         """Call this during server shutdown"""
@@ -43,7 +48,7 @@ def serve():
     galvo_pb2_grpc.add_GalvoServicer_to_server(controller, server)
     server.add_insecure_port("[::]:" + port)
     server.start()
-    print("Server started, listening on " + port)
+    print("Galvo control server started, listening on " + port)
     try:
         server.wait_for_termination()
     finally:

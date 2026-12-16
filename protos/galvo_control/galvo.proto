@@ -4,6 +4,7 @@ import "google/protobuf/empty.proto";
 
 service Galvo {
     rpc Move (GalvoSetpoint) returns (google.protobuf.Empty) {}
+    rpc Read (google.protobuf.Empty) returns (GalvoSetpoint) {}
 }
 
 message GalvoSetpoint {
