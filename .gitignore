@@ -1,4 +1,5 @@
-src/galvo_control
+src/surpass_galvo_control
 __pycache__/
 .venv/
 venv/
+*.egg-info/

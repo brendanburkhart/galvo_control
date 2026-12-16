@@ -13,7 +13,7 @@ pip install -r requirements.txt
 
 Generate `gRPC` stubs:
 ```sh
-python -m grpc_tools.protoc -I protos --python_out=src --pyi_out=src --grpc_python_out=src protos/galvo_control/galvo.proto
+python -m grpc_tools.protoc -I protos --python_out=src --pyi_out=src --grpc_python_out=src protos/surpass_galvo_control/galvo.proto
 ```
 
 Run server on computer with galvo:

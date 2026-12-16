@@ -4,8 +4,8 @@ import logging
 
 import nidaqmx
 import grpc
-import galvo_control.galvo_pb2 as galvo_pb2
-import galvo_control.galvo_pb2_grpc as galvo_pb2_grpc
+import surpass_galvo_control.galvo_pb2 as galvo_pb2
+import surpass_galvo_control.galvo_pb2_grpc as galvo_pb2_grpc
 import google.protobuf.empty_pb2
 
 class GalvoControl(galvo_pb2_grpc.GalvoServicer):
