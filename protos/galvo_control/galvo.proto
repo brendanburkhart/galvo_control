@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+import "google/protobuf/empty.proto";
+
+service Galvo {
+    rpc Move (GalvoSetpoint) returns (google.protobuf.Empty) {}
+}
+
+message GalvoSetpoint {
+    double x = 1;
+    double y = 2;
+}

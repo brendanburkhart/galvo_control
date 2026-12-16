@@ -1,0 +1,55 @@
+from concurrent import futures
+import logging
+
+import nidaqmx
+import grpc
+import galvo_control.galvo_pb2 as galvo_pb2
+import galvo_control.galvo_pb2_grpc as galvo_pb2_grpc
+import google.protobuf.empty_pb2
+
+class GalvoControl(galvo_pb2_grpc.GalvoServicer):
+    def __init__(self):
+        # Initialize the DAQmx task for controlling the galvo mirrors
+        self.mirror_rx = nidaqmx.Task()
+        try:
+            self.mirror_rx.ao_channels.add_ao_voltage_chan("Dev5/ao0", min_val=-10.0, max_val=10.0)  # X-axis
+            self.mirror_rx.ao_channels.add_ao_voltage_chan("Dev5/ao1", min_val=-10.0, max_val=10.0)  # Y-axis
+            self.mirror_rx.write([ 0.0, 0.0 ])
+        except Exception as e:
+            logging.error("Failed to initialize DAQ task: %s", e)
+            self.mirror_rx.close()
+            raise
+
+    def Move(self, request: galvo_pb2.GalvoSetpoint, context) -> google.protobuf.empty_pb2.Empty:
+        try:
+            self.mirror_rx.write([request.x, request.y])
+        except nidaqmx.DaqError as e:
+            logging.error("DAQ write failed: %s", e)
+            context.abort(grpc.StatusCode.OUT_OF_RANGE, str(e))
+        return google.protobuf.empty_pb2.Empty()
+
+    def close(self):
+        """Call this during server shutdown"""
+        try:
+            self.mirror_rx.write([0.0, 0.0])
+            self.mirror_rx.close()
+        except nidaqmx.DaqError as e:
+            print(f"Error closing DAQ task: {e}")
+
+def serve():
+    port = "50051"
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
+    controller = GalvoControl()
+    galvo_pb2_grpc.add_GalvoServicer_to_server(controller, server)
+    server.add_insecure_port("[::]:" + port)
+    server.start()
+    print("Server started, listening on " + port)
+    try:
+        server.wait_for_termination()
+    finally:
+        controller.close()
+
+
+if __name__ == "__main__":
+    logging.basicConfig()
+    serve()
