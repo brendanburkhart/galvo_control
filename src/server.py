@@ -1,3 +1,4 @@
+import argparse
 from concurrent import futures
 import logging
 
@@ -8,13 +9,13 @@ import galvo_control.galvo_pb2_grpc as galvo_pb2_grpc
 import google.protobuf.empty_pb2
 
 class GalvoControl(galvo_pb2_grpc.GalvoServicer):
-    def __init__(self):
+    def __init__(self, device_name: str):
         # Initialize the DAQmx task for controlling the galvo mirrors
         self.mirror_rx = nidaqmx.Task()
         self.setpoint = [ 0.0, 0.0 ]
         try:
-            self.mirror_rx.ao_channels.add_ao_voltage_chan("Dev5/ao0", min_val=-10.0, max_val=10.0)  # X-axis
-            self.mirror_rx.ao_channels.add_ao_voltage_chan("Dev5/ao1", min_val=-10.0, max_val=10.0)  # Y-axis
+            self.mirror_rx.ao_channels.add_ao_voltage_chan(f"{device_name}/ao0", min_val=-10.0, max_val=10.0)  # X-axis
+            self.mirror_rx.ao_channels.add_ao_voltage_chan(f"{device_name}/ao1", min_val=-10.0, max_val=10.0)  # Y-axis
             self.mirror_rx.write([ 0.0, 0.0 ])
         except Exception as e:
             logging.error("Failed to initialize DAQ task: %s", e)
@@ -41,10 +42,10 @@ class GalvoControl(galvo_pb2_grpc.GalvoServicer):
         except nidaqmx.DaqError as e:
             print(f"Error closing DAQ task: {e}")
 
-def serve():
+def serve(device_name: str):
     port = "50051"
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
-    controller = GalvoControl()
+    controller = GalvoControl(device_name)
     galvo_pb2_grpc.add_GalvoServicer_to_server(controller, server)
     server.add_insecure_port("[::]:" + port)
     server.start()
@@ -57,4 +58,9 @@ def serve():
 
 if __name__ == "__main__":
     logging.basicConfig()
-    serve()
+
+    argparse = argparse.ArgumentParser(description="Galvo Control Server")
+    argparse.add_argument("--device", type=str, default="Dev5", help="DAQ device name (default: Dev5)")
+    args = argparse.parse_args()
+
+    serve(args.device)
